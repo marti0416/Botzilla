@@ -1,0 +1,100 @@
+<html>
+    <head>
+        <title>Botzilla Dashboard</title>
+        <style>
+            body { font-family: Arial, sans-serif; padding: 20px; background-color: #f4f4f9; }
+            .stats { display: flex; gap: 20px; margin-bottom: 20px; }
+            .stat-box { border: 1px solid #ccc; padding: 20px; border-radius: 8px; background: white; width: 25%; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+            table { width: 100%; border-collapse: collapse; background: white; }
+            th, td { padding: 12px; text-align: left; border-bottom: 1px solid #ddd; }
+            th { background-color: #007bff; color: white; }
+            .status-online { color: green; font-weight: bold; }
+        </style>
+    </head>
+    <body>
+        <h1>Botzilla Dashboard</h1>
+        
+        <div class="stats">
+            <div class="stat-box">Stato Bot:<br><span id="status" class="status-online">Caricamento...</span></div>
+            <div class="stat-box">In Coda:<br><strong id="queue-size">0</strong></div>
+            <div class="stat-box">Messaggi Totali:<br><strong id="total-msgs">0</strong></div>
+            <div class="stat-box">Tempo Medio (Oggi):<br><strong id="avg-time">0</strong> sec</div>
+            <div class="stat-box">N/A (Oggi):<br><strong id="n-a">0</strong></div>
+        </div>
+
+        <h2>Ultimi Log Elaborati</h2>
+        <table>
+            <thead>
+                <tr>
+                    <th>ID Messaggio</th>
+                    <th>Query</th>
+                    <th>Immagine</th>
+                    <th>Token Risposta</th>
+                    <th>Tempo Elaborazione Prompt (Secondi)</th>
+                    <th>Tempo Elaborazione Risposta (Secondi)</th>
+                    <th>Tempo Totale (Secondi)</th>
+                </tr>
+            </thead>
+            <tbody id="log-table-body">
+            </tbody>
+        </table>
+
+        <script>
+            async function fetchStats() {
+                try {
+                    // Effettua una richiesta all'endpoint API per ottenere le statistiche e i log recenti
+                    const response = await fetch('/api/stats');
+                    const data = await response.json();
+                    
+                    document.getElementById('status').innerText = data.status;
+                    document.getElementById('queue-size').innerText = data.queue_size;
+                    document.getElementById('total-msgs').innerText = data.total_messages;
+                    document.getElementById('avg-time').innerText = (data.avg_time / 1e9).toFixed(2);
+                    document.getElementById('n-a').innerText = data.n_a;
+                    // Aggiorna la tabella dei log recenti con i dati ricevuti dall'API
+                    const tbody = document.getElementById('log-table-body');
+                    tbody.innerHTML = ''; 
+                    
+                    // Itera sui log recenti e aggiunge una riga per ciascuno nella tabella
+                    data.recent_logs.forEach(log => {
+                        let total;
+                        let prompt_eval;
+                        let eval_duration;
+                        const exec = Number(log.total_duration);
+                        if (log.total_duration === 'errore' || log.total_duration === undefined || Number.isNaN(exec)) {
+                            total = 'Nessuna risposta';
+                            prompt_eval = 'N/A';
+                            eval_duration = 'N/A';
+                        } else if (log.total_duration === null) {
+                            total = 'Risposta in attesa';
+                            prompt_eval = 'N/A';
+                            eval_duration = 'N/A';
+                        } else {
+                            total = (exec / 1e9).toFixed(2) + 's';
+                            prompt_eval = log.prompt_eval_duration != null ? (log.prompt_eval_duration / 1e9).toFixed(2) + 's' : 'N/A';
+                            eval_duration = log.eval_duration != null ? (log.eval_duration / 1e9).toFixed(2) + 's' : 'N/A';
+                        }
+                        const image = log.img ? 'Sì' : 'No';
+                        const row = `<tr>
+                            <td>${log.id}</td>
+                            <td>${log.query}</td>
+                            <td>${image}</td>
+                            <td>${log.token_request}</td>
+                            <td>${prompt_eval}</td>
+                            <td>${eval_duration}</td>
+                            <td>${total}</td>
+                        </tr>`;
+                        tbody.innerHTML += row;
+                    });
+                } catch (error) {
+                    console.error('Errore di rete:', error);
+                    document.getElementById('status').innerText = "Offline (Server Irraggiungibile)";
+                    document.getElementById('status').style.color = "red";
+                }
+            }
+
+            fetchStats();
+            setInterval(fetchStats, 2000);
+        </script>
+    </body>
+</html>

@@ -1,0 +1,4 @@
+.env
+botzilla/
+__pycache__/
+*.pyc
